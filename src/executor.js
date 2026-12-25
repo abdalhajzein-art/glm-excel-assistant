@@ -7,20 +7,44 @@
   "use strict";
 
   /* ---------- أدوات مساعدة ---------- */
-  function getSheet(name) {
-    return name
-      ? Excel.run(function (ctx) {
-          return ctx.workbook.worksheets.getItemOrNullObject(name).load("name").then(function (sh) {
-            if (sh.isNullObject) throw new Error('الشيت "' + name + "' مش موجود");
-            return ctx.sync().then(function () { return sh; });
-          });
-        })
-      : Promise.resolve(null);
-  }
-
   function normColor(hex) {
     // نحول "#4472C4" إلى "4472C4"
     return String(hex || "").replace("#", "").toUpperCase();
+  }
+
+  /* يحول عنوان خلية متل "H2" إلى { col: 8, row: 2 } */
+  function parseAddr(addr) {
+    const m = String(addr).match(/^\$?([A-Z]+)\$?(\d+)$/i);
+    if (!m) return null;
+    let col = 0;
+    m[1].toUpperCase().split("").forEach(function (ch) { col = col * 26 + ch.charCodeAt(0) - 64; });
+    return { col: col, row: parseInt(m[2], 10) };
+  }
+  /* يحول رقم عمود (1-based) لحرف/حروف متل 8 → "H" */
+  function colLetter(n) {
+    let s = "";
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+  /* يحول شرط نصي متل ">1000" أو "<>قيد الانتظار" لكائن FilterCriteria الرسمي */
+  function parseFilterCriteria(critStr) {
+    const OPERATORS = {
+      ">=": "GreaterThanOrEqualTo",
+      "<=": "LessThanOrEqualTo",
+      "<>": "NotEqualTo",
+      ">": "GreaterThan",
+      "<": "LessThan",
+      "=": "EqualTo",
+    };
+    const s = String(critStr || "").trim();
+    const m = s.match(/^(>=|<=|<>|=|>|<)?\s*(.*)$/);
+    const crit = { filterOn: "Custom", criterion1: m[2] };
+    if (m[1]) crit.operator = OPERATORS[m[1]];
+    return crit;
   }
 
   function applyFormatOps(range, op) {
@@ -43,17 +67,32 @@
 
     switch (op.type) {
       case "write_cells": {
-        const rng = sheet.getRange(op.range);
         if (op.cells && Object.keys(op.cells).length) {
           // cells: { "B5": "قيمة أو =معادلة" }
+          // نكتبها كصيغ مباشرة (formulas) حتى لو القيمة نص عادي بتتفسّر صح
           Object.keys(op.cells).forEach(function (addr) {
-            sheet.getRange(addr).values = [[op.cells[addr]]];
+            const val = op.cells[addr];
+            if (typeof val === "string" && val.startsWith("=")) {
+              sheet.getRange(addr).formulas = [[val]];
+            } else {
+              sheet.getRange(addr).values = [[val]];
+            }
           });
-          return Promise.resolve("كتابة " + Object.keys(op.cells).length + " خلية/خلايا");
+          return ctx.sync().then(function () {
+            return "كتابة " + Object.keys(op.cells).length + " خلية/خلايا";
+          });
         }
         if (op.range && op.values) {
-          rng.values = op.values;
-          return Promise.resolve("كتابة نطاق " + op.range);
+          const rng = sheet.getRange(op.range);
+          // لو في خلية بتبلش بـ "=" منكتبها كصيغ حتى ما تنحفظ كنص
+          const anyFormula = op.values.some(function (row) {
+            return row.some(function (v) { return typeof v === "string" && v.startsWith("="); });
+          });
+          if (anyFormula) rng.formulas = op.values;
+          else rng.values = op.values;
+          return ctx.sync().then(function () {
+            return "كتابة نطاق " + op.range;
+          });
         }
         return Promise.resolve("write_cells بدون بيانات (تم تجاهله)");
       }
@@ -70,17 +109,14 @@
         return ctx.sync().then(function () {
           const lastRow = bodyRange.rowIndex + 1; // 1-based
           if (lastRow < fd) return "ما في صفوف بيانات لإضافة المعادلة";
-          const f = String(op.formula).replace(/\{r\}/g, String(fd));
-          sheet.getRange(col + fd).formulas = [[f.startsWith("=") ? f : "=" + f]];
-          if (lastRow > fd) {
-            sheet
-              .getRange(col + fd)
-              .autoFill(
-                sheet.getRange(col + fd + ":" + col + lastRow),
-                Excel.AutoFillType.fillCopy
-              );
+          // بنبني مصفوفة معادلات كاملة ونكتبها دفعة وحدة — أسرع وبدون autoFill (يلي بده ExcelApi 1.9)
+          const formulas = [];
+          for (let r = fd; r <= lastRow; r++) {
+            const f = String(op.formula).replace(/\{r\}/g, String(r));
+            formulas.push([f.startsWith("=") ? f : "=" + f]);
           }
-          return "إضافة عمود \"" + op.header + '" بمعادلة على ' + (lastRow - fd + 1) + " صف";
+          sheet.getRange(col + fd + ":" + col + lastRow).formulas = formulas;
+          return 'إضافة عمود "' + op.header + '" بمعادلة على ' + (lastRow - fd + 1) + " صف";
         });
       }
 
@@ -88,21 +124,24 @@
         const rng = sheet.getRange(op.range);
         rng.load("rowCount,columnCount");
         return ctx.sync().then(function () {
-          const sort = rng.sort;
-          sort.apply(
+          // التوقيع الرسمي: apply(fields, matchCase, hasHeaders) — ExcelApi 1.2
+          rng.sort.apply(
             [{ key: rng.getColumn(op.columnIndex - 1), ascending: op.ascending !== false }],
-            { matchCase: false, hasHeaders: !!op.headerRow }
+            false,
+            !!op.headerRow
           );
           return "فرز " + op.range + " حسب العمود رقم " + op.columnIndex;
         });
       }
 
       case "apply_autofilter": {
-        const rng = sheet.getRange(op.range);
+        // AutoFilter موجود على مستوى الورقة (worksheet.autoFilter.apply) — ExcelApi 1.9
         return ctx.sync().then(function () {
-          rng.autoFilter.apply({
-            criteria: { columnIndex: (op.columnIndex || 1) - 1, criterion: op.criteria || "" },
-          });
+          sheet.autoFilter.apply(
+            op.range,                                  // نطاق نصي متل "A1:F50"
+            (op.columnIndex || 1) - 1,                // zero-based
+            parseFilterCriteria(op.criteria)
+          );
           return "فلترة " + op.range + (op.criteria ? " بشرط " + op.criteria : "");
         });
       }
@@ -129,12 +168,18 @@
           const chart = sheet.charts.add(
             String(op.chartType || "ColumnClustered"),
             source,
-            Excel.ChartSeriesBy.auto
+            "Auto"
           );
           if (op.title) chart.title.text = op.title;
+          // setPosition بياخد عنوانين نصيين (خلية أعلى-يسار وخلية أسفل-يمين)
           if (op.anchor) {
-            const anchor = sheet.getRange(op.anchor);
-            chart.setPosition(anchor, anchor.getOffsetRanges(0, 1));
+            const a = parseAddr(op.anchor);
+            if (a) {
+              chart.setPosition(
+                colLetter(a.col) + a.row,
+                colLetter(a.col + 9) + (a.row + 14)
+              );
+            }
           }
           return ctx.sync().then(function () {
             return "رسم بياني " + (op.title || "") + " من " + op.sourceRange;
@@ -205,10 +250,12 @@
             });
         });
       });
+      // ملاحظة: ctx.sync لازم تننده كـ ctx.sync() — تمريرها كمرجع بيفقد this
       return chain
-        .then(ctx.sync)
+        .then(function () { return ctx.sync(); })
         .then(function () { return results; })
-        .catch(function (err) {
+        .catch(function () {
+          // حتى لو sync الأخير فشل، منرجع يلي اننفذ قبل الخطأ
           return ctx.sync().then(function () { return results; }).catch(function () { return results; });
         });
     });

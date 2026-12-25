@@ -72,11 +72,14 @@ function App() {
         // رؤوس الأعمدة: أول صف من النطاق المستخدم
         const headerRange = used.getRow(0);
         headerRange.load("values");
-        // عينة صفوف (2 إلى maxSampleRows+1)
+        // عينة صفوف (2 إلى maxSampleRows+1) — getCell نسبة لأول خلية بالنطاق المستخدم
         const maxRows = Settings.all.maxSampleRows || 5;
         const rowsToRead = Math.min(used.rowCount - 1, maxRows);
-        const sample = rowsToRead > 0 ? used.getRowsBetween(1, rowsToRead) : null;
-        if (sample) sample.load("values");
+        let sample = null;
+        if (rowsToRead > 0) {
+          sample = used.getCell(1, 0).getResizedRange(rowsToRead - 1, used.columnCount - 1);
+          sample.load("values");
+        }
         const sel = ctx.workbook.getSelectedRange();
         sel.load("address");
         return ctx.sync().then(function () {

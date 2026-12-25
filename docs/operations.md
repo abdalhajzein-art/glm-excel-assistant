@@ -34,6 +34,8 @@
 ```json
 {"type":"apply_autofilter","sheet":"Sheet1","range":"A1:F50","columnIndex":3,"criteria":">1000"}
 ```
+الشرط بيتقبل: `>1000`، `<=50`، `<>قيد الانتظار`، `=دمشق`، أو نص صريح (`دمشق` = يساوي).
+**متطلبات:** فلترة النطاق (AutoFilter) بدها **Excel 2019 / 365** (ExcelApi 1.9) — عإكسل 2016 باقي العمليات شغالة ما عداها.
 
 ### 5. `format_range` — تنسيق
 ```json
@@ -50,6 +52,7 @@
 ```json
 {"type":"create_chart","sheet":"Sheet1","chartType":"ColumnClustered","sourceRange":"A1:B13","title":"مبيعات شهرية","anchor":"H2"}
 ```
+`anchor` = الخلية يلي بتبدأ منّها مساحة الرسم (بياخد ~10 أعمدة × 15 صف تلقائياً).
 أنواع مدعومة: `ColumnClustered`, `BarClustered`, `Line`, `Pie`, `Doughnut`, `Area`.
 
 ### 8. `delete_rows` / `insert_rows` — صفوف
