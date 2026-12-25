@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مساعد GLM للإكسل</title>
+  <!-- Office.js من CDN مايكروسوفت (شرط رسمي للإضافات) -->
+  <script src="https://appsforoffice.microsoft.com/lib/1.1/hosted/office.js"></script>
+  <!-- مكتبات محلية (vendor) — الإضافة مش معتمدة عCDN خارجي -->
+  <script src="vendor/react.min.js"></script>
+  <script src="vendor/react-dom.min.js"></script>
+  <script src="vendor/babel.min.js"></script>
+  <link rel="stylesheet" href="taskpane.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <!-- بناء مسبق: app.js هو app.jsx مترجم بـ Babel (build.js) -->
+  <script src="src/settings.js"></script>
+  <script src="src/glm-client.js"></script>
+  <script src="src/executor.js"></script>
+  <script src="dist/app.js"></script>
+</body>
+</html>

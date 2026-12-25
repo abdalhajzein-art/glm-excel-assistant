@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>7c3e9f2a-4b6d-4e8a-9f1c-2a5b8d3e4c5f</Id>
+  <Version>0.1.0.0</Version>
+  <ProviderName>abdalhajzein-art</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="GLM Excel Assistant" />
+  <Description DefaultValue="Arabic AI assistant for Excel powered by GLM models - modifies your sheet live with automatic key rotation." />
+  <IconUrl DefaultValue="https://abdalhajzein-art.github.io/glm-excel-assistant/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://abdalhajzein-art.github.io/glm-excel-assistant/assets/icon-80.png" />
+  <SupportUrl DefaultValue="https://github.com/abdalhajzein-art/glm-excel-assistant" />
+  <AppDomains>
+    <AppDomain>https://abdalhajzein-art.github.io</AppDomain>
+    <AppDomain>https://api.z.ai</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="ExcelApi" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://abdalhajzein-art.github.io/glm-excel-assistant/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>
